@@ -1,0 +1,725 @@
+<title>Momentum Swipe</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root{
+    --ink:#1b160f;
+    --ink-soft:#4a4136;
+    --paper:#f7f2e7;
+    --paper-raised:#fffdf8;
+    --line:#e4dac6;
+    --accent:#e0552b;
+    --accent-ink:#fff8f2;
+    --decline:#5c6b74;
+    --decline-soft:#e7ecee;
+    --good:#3f7a52;
+    --shadow: 0 1px 2px rgba(27,22,15,.05), 0 12px 32px -12px rgba(27,22,15,.18);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --ink:#f3ead9;
+      --ink-soft:#c9bda6;
+      --paper:#18140e;
+      --paper-raised:#231d15;
+      --line:#3a3125;
+      --accent:#ff7a45;
+      --accent-ink:#2a0f04;
+      --decline:#9fb0b8;
+      --decline-soft:#232b2e;
+      --good:#6fc98a;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 20px 48px -16px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="dark"]{
+    --ink:#f3ead9;
+    --ink-soft:#c9bda6;
+    --paper:#18140e;
+    --paper-raised:#231d15;
+    --line:#3a3125;
+    --accent:#ff7a45;
+    --accent-ink:#2a0f04;
+    --decline:#9fb0b8;
+    --decline-soft:#232b2e;
+    --good:#6fc98a;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 20px 48px -16px rgba(0,0,0,.6);
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:32px 20px 48px;
+  }
+  h1,h2,h3{font-family:'Fraunces',Georgia,serif; text-wrap:balance; margin:0;}
+  .mono{font-family:'IBM Plex Mono',ui-monospace,monospace;}
+  button{font-family:inherit;}
+  button:focus-visible, .domain-card:focus-visible, .icon-btn:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+  a{color:var(--accent);}
+
+  .app{width:100%; max-width:640px; display:flex; flex-direction:column; gap:0; flex:1;}
+  [hidden]{display:none !important;}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:28px; gap:12px; flex-wrap:wrap;
+  }
+  .topbar .brand{display:flex; align-items:baseline; gap:10px;}
+  .topbar .brand .flame{font-size:22px;}
+  .topbar h1{font-size:22px; font-weight:600;}
+  .topbar .tagline{font-size:13px; color:var(--ink-soft); margin-top:2px;}
+  .back-link{
+    background:none;border:none;color:var(--ink-soft);font-size:13px;cursor:pointer;
+    display:flex;align-items:center;gap:6px;padding:6px 2px;
+  }
+  .back-link:hover{color:var(--ink);}
+
+  /* ---------- domain select screen ---------- */
+  .lede{font-size:15px; color:var(--ink-soft); line-height:1.55; max-width:52ch; margin-bottom:26px;}
+  .domain-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:12px;
+  }
+  .domain-card{
+    text-align:left;
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:16px 18px;
+    cursor:pointer;
+    display:flex; flex-direction:column; gap:6px;
+    transition:border-color .15s ease, transform .15s ease;
+  }
+  .domain-card:hover{border-color:var(--accent); transform:translateY(-1px);}
+  .domain-card:disabled{opacity:.45; cursor:not-allowed; transform:none;}
+  .domain-card .row1{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .domain-card h3{font-size:18px; font-weight:600;}
+  .domain-card .count{
+    font-size:12px; padding:3px 9px; border-radius:99px; background:var(--decline-soft); color:var(--ink-soft);
+    white-space:nowrap;
+  }
+  .domain-card .count.live{background:var(--accent); color:var(--accent-ink); font-weight:600;}
+  .domain-card .headline{font-size:13px; color:var(--ink-soft); font-style:italic; font-family:'Fraunces',serif;}
+
+  .conn-note{
+    margin-top:22px; padding:12px 14px; border:1px dashed var(--line); border-radius:10px;
+    font-size:13px; color:var(--ink-soft); line-height:1.5;
+  }
+
+  /* ---------- swipe screen ---------- */
+  .progress-wrap{display:flex; align-items:center; gap:12px; margin-bottom:22px;}
+  .progress-track{flex:1; height:4px; border-radius:99px; background:var(--line); overflow:hidden;}
+  .progress-fill{height:100%; background:var(--accent); border-radius:99px; transition:width .25s ease;}
+  .progress-count{font-size:12px; color:var(--ink-soft); white-space:nowrap;}
+
+  .stage{
+    position:relative;
+    height:420px;
+    display:flex; align-items:center; justify-content:center;
+    touch-action:pan-y;
+    margin-bottom:22px;
+  }
+  .card{
+    position:absolute;
+    width:100%; max-width:420px; height:400px;
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:20px;
+    box-shadow:var(--shadow);
+    padding:26px 24px 22px;
+    display:flex; flex-direction:column;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  .card.stack-1{transform:translateY(10px) scale(.96); opacity:.6; z-index:1;}
+  .card.stack-2{transform:translateY(18px) scale(.92); opacity:.32; z-index:0;}
+  .card.top{z-index:2; cursor:grab;}
+  .card.top:active{cursor:grabbing;}
+  .card.flying{transition:transform .38s cubic-bezier(.2,.7,.3,1), opacity .38s ease;}
+  .card .badges{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;}
+  .badge{
+    font-size:11px; letter-spacing:.03em; text-transform:uppercase; padding:4px 9px; border-radius:99px;
+    font-family:'IBM Plex Mono',monospace; font-weight:500;
+  }
+  .badge.p0{background:#f6d8ce; color:#8a2e10;}
+  .badge.p1{background:#f7e6c9; color:#8a5b10;}
+  .badge.p2{background:var(--decline-soft); color:var(--ink-soft);}
+  .badge.p3{background:var(--decline-soft); color:var(--ink-soft); opacity:.7;}
+  .badge.type{background:transparent; border:1px solid var(--line); color:var(--ink-soft);}
+  .badge.urgent{background:var(--accent); color:var(--accent-ink);}
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]) .badge.p0{background:#4a1c0f; color:#ffb59c;}
+    :root:not([data-theme="light"]) .badge.p1{background:#4a3a10; color:#ffd88f;}
+  }
+  :root[data-theme="dark"] .badge.p0{background:#4a1c0f; color:#ffb59c;}
+  :root[data-theme="dark"] .badge.p1{background:#4a3a10; color:#ffd88f;}
+
+  .card h2{font-size:23px; line-height:1.25; margin-bottom:10px;}
+  .card .desc{
+    font-size:14px; color:var(--ink-soft); line-height:1.55; overflow-y:auto; flex:1; padding-right:2px;
+  }
+  .card .meta{
+    display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12.5px; color:var(--ink-soft);
+    padding-top:14px; margin-top:auto; border-top:1px solid var(--line);
+  }
+  .card .meta span{display:flex; align-items:center; gap:5px;}
+  .card .stamp{
+    position:absolute; top:22px; font-family:'Fraunces',serif; font-weight:700; font-size:26px;
+    border:3px solid; border-radius:8px; padding:3px 14px; transform:rotate(-14deg); opacity:0;
+    pointer-events:none;
+  }
+  .card .stamp.yes{right:20px; color:var(--good); border-color:var(--good); transform:rotate(-14deg);}
+  .card .stamp.no{left:20px; color:var(--decline); border-color:var(--decline); transform:rotate(14deg);}
+
+  .swipe-controls{display:flex; align-items:center; justify-content:center; gap:20px;}
+  .icon-btn{
+    width:58px; height:58px; border-radius:50%; border:1px solid var(--line);
+    background:var(--paper-raised); font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    box-shadow:var(--shadow); transition:transform .12s ease;
+  }
+  .icon-btn:hover{transform:translateY(-2px);}
+  .icon-btn.no{color:var(--decline);}
+  .icon-btn.yes{color:var(--good);}
+  .icon-btn.undo{width:44px; height:44px; font-size:16px; color:var(--ink-soft); box-shadow:none; opacity:.75;}
+  .icon-btn:disabled{opacity:.3; cursor:not-allowed; transform:none;}
+  .hint{text-align:center; font-size:12px; color:var(--ink-soft); margin-top:14px;}
+
+  .empty-deck{
+    text-align:center; padding:60px 20px; color:var(--ink-soft); font-size:14px; line-height:1.6;
+  }
+
+  /* ---------- results screen ---------- */
+  .stat-row{display:flex; gap:10px; margin-bottom:24px;}
+  .stat{
+    flex:1; background:var(--paper-raised); border:1px solid var(--line); border-radius:12px;
+    padding:14px 16px; text-align:center;
+  }
+  .stat .num{font-family:'Fraunces',serif; font-size:28px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .stat .lbl{font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin-top:2px;}
+  .stat.yes .num{color:var(--good);}
+  .stat.no .num{color:var(--decline);}
+
+  .result-cols{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px;}
+  @media (max-width:520px){ .result-cols{grid-template-columns:1fr;} }
+  .result-col h3{font-size:13px; text-transform:uppercase; letter-spacing:.05em; margin-bottom:10px; color:var(--ink-soft);}
+  .result-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; max-height:280px; overflow-y:auto;}
+  .result-list li{
+    font-size:13.5px; padding:9px 11px; border-radius:9px; background:var(--paper-raised); border:1px solid var(--line);
+    line-height:1.4;
+  }
+  .result-list.yes li{border-left:3px solid var(--good);}
+  .result-list.no li{border-left:3px solid var(--decline); opacity:.75;}
+  .result-list .item-meta{display:block; font-size:11px; color:var(--ink-soft); margin-top:2px; font-family:'IBM Plex Mono',monospace;}
+
+  .export-block{
+    background:var(--paper-raised); border:1px solid var(--line); border-radius:14px; padding:18px;
+  }
+  .export-block h3{font-size:14px; margin-bottom:4px;}
+  .export-block p{font-size:13px; color:var(--ink-soft); margin:0 0 12px; line-height:1.5;}
+  textarea{
+    width:100%; height:220px; resize:vertical; font-family:'IBM Plex Mono',monospace; font-size:12.5px;
+    background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:12px;
+    line-height:1.55;
+  }
+  .export-actions{display:flex; gap:10px; margin-top:12px; flex-wrap:wrap;}
+  .btn{
+    border-radius:99px; padding:10px 20px; font-size:13.5px; font-weight:600; cursor:pointer; border:1px solid transparent;
+  }
+  .btn.primary{background:var(--accent); color:var(--accent-ink);}
+  .btn.ghost{background:transparent; border-color:var(--line); color:var(--ink);}
+  .btn:disabled{opacity:.5; cursor:not-allowed;}
+  .copy-status{font-size:12px; color:var(--good); align-self:center;}
+
+  .footer-actions{display:flex; justify-content:space-between; margin-top:22px; gap:10px; flex-wrap:wrap;}
+</style>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <span class="flame">🔥</span>
+      <div>
+        <h1>Momentum Swipe</h1>
+        <div class="tagline">an IRL signal read on how you actually choose work</div>
+      </div>
+    </div>
+    <button class="back-link" id="backBtn" hidden>← domains</button>
+  </div>
+
+  <!-- SCREEN 1: domain select -->
+  <section id="domainScreen">
+    <p class="lede">Pick the life domain to focus on. You'll see only its undecided work items, one at a time — swipe <strong>right</strong> for "pull me in now," <strong>left</strong> for "not now." Whatever you swipe right becomes the brief you copy into Claude.</p>
+    <div class="domain-grid" id="domainGrid"></div>
+    <div class="conn-note" id="connNote" hidden></div>
+  </section>
+
+  <!-- SCREEN 2: swipe deck -->
+  <section id="swipeScreen" hidden>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <div class="progress-count mono" id="progressCount">0 / 0</div>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="swipe-controls">
+      <button class="icon-btn no" id="btnNo" title="Not now" aria-label="Not now">✕</button>
+      <button class="icon-btn undo" id="btnUndo" title="Undo last" aria-label="Undo last" disabled>↺</button>
+      <button class="icon-btn yes" id="btnYes" title="Pull me in" aria-label="Pull me in">♥</button>
+    </div>
+    <p class="hint">Drag the card, tap the buttons, or use ← / → on your keyboard.</p>
+  </section>
+
+  <!-- SCREEN 3: results / export -->
+  <section id="resultsScreen" hidden>
+    <div class="stat-row">
+      <div class="stat"><div class="num mono" id="statTotal">0</div><div class="lbl">Reviewed</div></div>
+      <div class="stat yes"><div class="num mono" id="statYes">0</div><div class="lbl">Pulled in</div></div>
+      <div class="stat no"><div class="num mono" id="statNo">0</div><div class="lbl">Not now</div></div>
+    </div>
+    <div class="result-cols">
+      <div class="result-col">
+        <h3>Pulled in — in swipe order</h3>
+        <ul class="result-list yes" id="yesList"></ul>
+      </div>
+      <div class="result-col">
+        <h3>Not now</h3>
+        <ul class="result-list no" id="noList"></ul>
+      </div>
+    </div>
+    <div class="export-block">
+      <h3>Copy into Claude</h3>
+      <p>Paste this into a Claude chat and run <span class="mono">/scope-translator</span> (execution sequencing across domains) or <span class="mono">/decision-gate</span> (lock the calibration) on it.</p>
+      <textarea id="exportText" readonly></textarea>
+      <div class="export-actions">
+        <button class="btn primary" id="copyBtn">Copy for Claude</button>
+        <span class="copy-status" id="copyStatus"></span>
+      </div>
+    </div>
+    <div class="footer-actions">
+      <button class="btn ghost" id="anotherDomainBtn">Swipe another domain</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var PROJECT_ID = "vxiosotypkbcubrddspy";
+  var DOMAINS = [
+    {key:"roots", label:"Roots", headline:"steers the ship"},
+    {key:"health", label:"Health", headline:"body + mind"},
+    {key:"relationships", label:"Relationships", headline:"people you love"},
+    {key:"work", label:"Work", headline:"someone pays your time"},
+    {key:"ventures", label:"Ventures", headline:"you own the upside"},
+    {key:"creative", label:"Creative", headline:"things you make to say"},
+    {key:"interests", label:"Interests", headline:"things you learn"},
+    {key:"finances", label:"Finances", headline:"your money"},
+    {key:"admin", label:"Admin", headline:"the drain"}
+  ];
+  var DOMAIN_KEYS = DOMAINS.map(function(d){ return d.key; });
+  var PRIORITY_LABEL = {p0_today:"today", p1_this_week:"this week", p2_this_quarter:"this quarter", p3_someday:"someday"};
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  var sessionId = (crypto.randomUUID ? crypto.randomUUID() : "sess-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+  var mcpPromise = null;
+  var mcpUnavailable = false;
+
+  function getMcp(){
+    if (!mcpPromise){
+      mcpPromise = (window.claude && typeof window.claude.use === "function")
+        ? window.claude.use("mcp").catch(function(){ return null; })
+        : Promise.resolve(null);
+    }
+    return mcpPromise;
+  }
+
+  // The Supabase connector's execute_sql tool returns SQL results as a JSON
+  // array. This page reads result.payload (the capability's own parsed
+  // convenience field) and falls back to extracting the [...] substring from
+  // whatever text comes back, since the exact wire shape for this connector
+  // was not independently observed from inside a live artifact before publish.
+  function rowsFromResult(result){
+    var p = result && result.payload;
+    if (Array.isArray(p)) return p;
+    if (p && typeof p === "object" && Array.isArray(p.rows)) return p.rows;
+    if (typeof p === "string"){
+      var s = p.indexOf("["), e = p.lastIndexOf("]");
+      if (s !== -1 && e > s){
+        try { return JSON.parse(p.slice(s, e + 1)); } catch(_err){}
+      }
+    }
+    return [];
+  }
+
+  function runSql(query){
+    return getMcp().then(function(mcp){
+      if (!mcp){ mcpUnavailable = true; throw {code:"no_mcp"}; }
+      return mcp.callTool("Supabase", "execute_sql", {project_id: PROJECT_ID, query: query});
+    }).then(rowsFromResult);
+  }
+
+  function esc(s){ return String(s).replace(/'/g, "''"); }
+  function isSafeDomain(d){ return DOMAIN_KEYS.indexOf(d) !== -1; }
+
+  // ---------- screens ----------
+  var domainScreen = document.getElementById("domainScreen");
+  var swipeScreen = document.getElementById("swipeScreen");
+  var resultsScreen = document.getElementById("resultsScreen");
+  var backBtn = document.getElementById("backBtn");
+  var connNote = document.getElementById("connNote");
+
+  function showScreen(name){
+    domainScreen.hidden = name !== "domain";
+    swipeScreen.hidden = name !== "swipe";
+    resultsScreen.hidden = name !== "results";
+    backBtn.hidden = name === "domain";
+  }
+
+  backBtn.addEventListener("click", function(){ goToDomainScreen(); });
+
+  // ---------- SCREEN 1: domain grid ----------
+  var domainGrid = document.getElementById("domainGrid");
+
+  function renderDomainGrid(){
+    domainGrid.innerHTML = "";
+    DOMAINS.forEach(function(d){
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "domain-card";
+      card.innerHTML =
+        '<div class="row1"><h3>' + d.label + '</h3><span class="count mono" id="count-' + d.key + '">…</span></div>' +
+        '<div class="headline">' + d.headline + '</div>';
+      card.addEventListener("click", function(){ enterDomain(d); });
+      domainGrid.appendChild(card);
+    });
+  }
+
+  function loadCounts(){
+    var inList = DOMAIN_KEYS.map(function(k){ return "'" + k + "'"; }).join(",");
+    var q = "select domain, count(*) as pending_count from public.work_items w " +
+      "where domain in (" + inList + ") and status = 'pending' " +
+      "and not exists (select 1 from public.work_item_swipes s where s.work_item_id = w.id) " +
+      "group by domain;";
+    runSql(q).then(function(rows){
+      var byDomain = {};
+      rows.forEach(function(r){ byDomain[r.domain] = Number(r.pending_count) || 0; });
+      DOMAINS.forEach(function(d){
+        var el = document.getElementById("count-" + d.key);
+        if (!el) return;
+        var n = byDomain[d.key] || 0;
+        el.textContent = n + (n === 1 ? " open" : " open");
+        el.classList.toggle("live", n > 0);
+      });
+    }).catch(function(err){
+      DOMAIN_KEYS.forEach(function(k){
+        var el = document.getElementById("count-" + k);
+        if (el) el.textContent = "—";
+      });
+      if (err && err.code === "no_mcp"){
+        connNote.hidden = false;
+        connNote.textContent = "Live Supabase connection isn't available in this view. Reconnect the Supabase connector under claude.ai Settings → Connectors, then reopen this page.";
+      } else {
+        connNote.hidden = false;
+        connNote.textContent = "Couldn't load live counts from Supabase (" + ((err && err.code) || "unknown error") + "). You can still open a domain — it will retry there.";
+      }
+    });
+  }
+
+  function goToDomainScreen(){
+    showScreen("domain");
+    loadCounts();
+  }
+
+  // ---------- SCREEN 2: swipe deck ----------
+  var stage = document.getElementById("stage");
+  var progressFill = document.getElementById("progressFill");
+  var progressCount = document.getElementById("progressCount");
+  var btnNo = document.getElementById("btnNo");
+  var btnYes = document.getElementById("btnYes");
+  var btnUndo = document.getElementById("btnUndo");
+
+  var activeDomain = null;
+  var deck = [];
+  var deckIndex = 0;
+  var decisions = []; // {item, direction}
+
+  function enterDomain(d){
+    activeDomain = d;
+    deck = [];
+    deckIndex = 0;
+    decisions = [];
+    showScreen("swipe");
+    stage.innerHTML = '<div class="empty-deck">Loading ' + d.label.toLowerCase() + ' items…</div>';
+    updateProgress();
+    btnNo.disabled = btnYes.disabled = true;
+
+    var q = "select w.id, w.title, w.description, w.item_type, w.priority, w.due_date, w.effort_hours, " +
+      "w.urgency_flag, ws.name as workstream_name " +
+      "from public.work_items w left join public.workstreams ws on ws.id = w.workstream_id " +
+      "where w.domain = '" + esc(d.key) + "' and w.status = 'pending' " +
+      "and not exists (select 1 from public.work_item_swipes s where s.work_item_id = w.id) " +
+      "order by case w.priority " +
+      "  when 'p0_today' then 0 when 'p1_this_week' then 1 when 'p2_this_quarter' then 2 else 3 end, " +
+      "w.urgency_flag desc nulls last, w.due_date asc nulls last " +
+      "limit 60;";
+
+    runSql(q).then(function(rows){
+      deck = rows;
+      btnNo.disabled = btnYes.disabled = deck.length === 0;
+      if (deck.length === 0){
+        stage.innerHTML = '<div class="empty-deck">No open pending items left in ' + d.label + '. Everything here has already been swiped or there\'s nothing queued — pick another domain.</div>';
+      } else {
+        renderStage();
+      }
+      updateProgress();
+    }).catch(function(err){
+      var msg = (err && err.code === "no_mcp")
+        ? "Live Supabase connection isn't available in this view. Reconnect the Supabase connector under claude.ai Settings → Connectors."
+        : "Couldn't load items for " + d.label + " (" + ((err && err.code) || "unknown error") + "). Go back and try again.";
+      stage.innerHTML = '<div class="empty-deck">' + msg + '</div>';
+    });
+  }
+
+  function updateProgress(){
+    var total = deck.length;
+    var done = Math.min(deckIndex, total);
+    progressFill.style.width = (total ? (done / total * 100) : 0) + "%";
+    progressCount.textContent = done + " / " + total;
+    btnUndo.disabled = decisions.length === 0;
+  }
+
+  function priorityBadgeClass(p){
+    if (p === "p0_today") return "p0";
+    if (p === "p1_this_week") return "p1";
+    if (p === "p2_this_quarter") return "p2";
+    return "p3";
+  }
+
+  function cardHtml(item, extraClass){
+    var badges = '<div class="badges">';
+    if (item.priority) badges += '<span class="badge ' + priorityBadgeClass(item.priority) + '">' + (PRIORITY_LABEL[item.priority] || item.priority) + '</span>';
+    if (item.item_type) badges += '<span class="badge type">' + item.item_type + '</span>';
+    if (item.urgency_flag) badges += '<span class="badge urgent">urgent</span>';
+    badges += '</div>';
+
+    var meta = '<div class="meta">';
+    if (item.workstream_name) meta += '<span>📂 ' + item.workstream_name + '</span>';
+    if (item.due_date) meta += '<span>📅 ' + item.due_date + '</span>';
+    if (item.effort_hours) meta += '<span>⏱ ' + item.effort_hours + 'h</span>';
+    meta += '</div>';
+
+    return '<div class="card ' + extraClass + '">' +
+      badges +
+      '<h2>' + (item.title || "Untitled") + '</h2>' +
+      '<div class="desc">' + (item.description || '<em>No description.</em>') + '</div>' +
+      meta +
+      '<div class="stamp yes">YES</div>' +
+      '<div class="stamp no">NOT NOW</div>' +
+      '</div>';
+  }
+
+  function renderStage(){
+    stage.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    var wrap = document.createElement("div");
+    var upcoming = deck.slice(deckIndex, deckIndex + 3);
+    // back-to-front so the top card is last in DOM (highest paint order) but we control z-index anyway
+    wrap.innerHTML =
+      (upcoming[2] ? cardHtml(upcoming[2], "stack-2") : "") +
+      (upcoming[1] ? cardHtml(upcoming[1], "stack-1") : "") +
+      (upcoming[0] ? cardHtml(upcoming[0], "top") : "");
+    while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+    stage.appendChild(frag);
+    bindDrag();
+  }
+
+  function currentCardEl(){ return stage.querySelector(".card.top"); }
+
+  function bindDrag(){
+    var card = currentCardEl();
+    if (!card) return;
+    var startX = 0, startY = 0, dx = 0, dragging = false, pointerId = null;
+
+    function onDown(e){
+      dragging = true;
+      pointerId = e.pointerId;
+      card.setPointerCapture(pointerId);
+      startX = e.clientX; startY = e.clientY;
+      card.style.transition = "none";
+    }
+    function onMove(e){
+      if (!dragging) return;
+      dx = e.clientX - startX;
+      var dy = e.clientY - startY;
+      var rot = dx / 14;
+      card.style.transform = "translate(" + dx + "px," + (dy * 0.15) + "px) rotate(" + rot + "deg)";
+      var yes = card.querySelector(".stamp.yes"), no = card.querySelector(".stamp.no");
+      var t = Math.min(Math.abs(dx) / 100, 1);
+      if (dx > 0){ yes.style.opacity = t; no.style.opacity = 0; }
+      else { no.style.opacity = t; yes.style.opacity = 0; }
+    }
+    function onUp(){
+      if (!dragging) return;
+      dragging = false;
+      var threshold = 110;
+      if (dx > threshold) fly("right");
+      else if (dx < -threshold) fly("left");
+      else {
+        card.style.transition = "transform .25s ease";
+        card.style.transform = "translate(0,0) rotate(0deg)";
+      }
+      dx = 0;
+    }
+    card.addEventListener("pointerdown", onDown);
+    card.addEventListener("pointermove", onMove);
+    card.addEventListener("pointerup", onUp);
+    card.addEventListener("pointercancel", onUp);
+  }
+
+  function fly(direction){
+    var card = currentCardEl();
+    if (!card || deckIndex >= deck.length) return;
+    card.classList.add("flying");
+    var travel = direction === "right" ? "560px" : "-560px";
+    card.style.transform = "translate(" + travel + ", -30px) rotate(" + (direction === "right" ? 24 : -24) + "deg)";
+    card.style.opacity = "0";
+    var item = deck[deckIndex];
+    decisions.push({item: item, direction: direction});
+    logSwipe(item, direction);
+    deckIndex += 1;
+    updateProgress();
+    setTimeout(function(){
+      if (deckIndex >= deck.length){
+        showResults();
+      } else {
+        renderStage();
+      }
+    }, 220);
+  }
+
+  function logSwipe(item, direction){
+    if (!item || !item.id || !UUID_RE.test(item.id)) return;
+    if (!isSafeDomain(activeDomain.key)) return;
+    var dir = direction === "right" ? "right" : "left";
+    var q = "insert into public.work_item_swipes (work_item_id, domain, direction, session_id) values ('" +
+      esc(item.id) + "', '" + esc(activeDomain.key) + "', '" + dir + "', '" + esc(sessionId) + "');";
+    runSql(q).catch(function(err){ console.warn("swipe log failed", err); });
+  }
+
+  function undoLast(){
+    if (!decisions.length) return;
+    var last = decisions.pop();
+    deckIndex -= 1;
+    updateProgress();
+    if (last.item && last.item.id){
+      var q = "delete from public.work_item_swipes where work_item_id = '" + esc(last.item.id) +
+        "' and session_id = '" + esc(sessionId) + "';";
+      runSql(q).catch(function(err){ console.warn("undo failed to clear log", err); });
+    }
+    renderStage();
+  }
+
+  btnNo.addEventListener("click", function(){ fly("left"); });
+  btnYes.addEventListener("click", function(){ fly("right"); });
+  btnUndo.addEventListener("click", undoLast);
+
+  document.addEventListener("keydown", function(e){
+    if (swipeScreen.hidden) return;
+    if (e.key === "ArrowRight") fly("right");
+    else if (e.key === "ArrowLeft") fly("left");
+  });
+
+  document.getElementById("anotherDomainBtn").addEventListener("click", goToDomainScreen);
+
+  // ---------- SCREEN 3: results / export ----------
+  var yesListEl = document.getElementById("yesList");
+  var noListEl = document.getElementById("noList");
+  var exportText = document.getElementById("exportText");
+  var copyBtn = document.getElementById("copyBtn");
+  var copyStatus = document.getElementById("copyStatus");
+
+  function fmtItemMeta(item){
+    var bits = [];
+    if (item.priority) bits.push(PRIORITY_LABEL[item.priority] || item.priority);
+    if (item.workstream_name) bits.push(item.workstream_name);
+    if (item.due_date) bits.push("due " + item.due_date);
+    if (item.effort_hours) bits.push(item.effort_hours + "h");
+    return bits.join(" · ");
+  }
+
+  function buildExportText(yes, no){
+    var now = new Date();
+    var stamp = now.toISOString().slice(0,16).replace("T"," ") + " UTC";
+    var lines = [];
+    lines.push("MOMENTUM SWIPE — " + activeDomain.label.toUpperCase() + " — " + stamp);
+    lines.push("session " + sessionId);
+    lines.push("reviewed " + (yes.length + no.length) + " · pulled in " + yes.length + " · not now " + no.length);
+    lines.push("");
+    lines.push("PULLED IN (swipe order — real-time signal on what I actually want to move on):");
+    if (yes.length){
+      yes.forEach(function(d, i){
+        var m = fmtItemMeta(d.item);
+        lines.push((i+1) + ". " + d.item.title + (m ? "  [" + m + "]" : ""));
+      });
+    } else {
+      lines.push("(none this round)");
+    }
+    lines.push("");
+    lines.push("NOT NOW:");
+    if (no.length){
+      no.forEach(function(d, i){ lines.push((i+1) + ". " + d.item.title); });
+    } else {
+      lines.push("(none this round)");
+    }
+    lines.push("");
+    lines.push("Use the PULLED IN list as the live-signal input: run /scope-translator to back-chain and forward-chain these into the highest-momentum execution order across domains, or /decision-gate to lock the calibration first.");
+    return lines.join("\n");
+  }
+
+  function showResults(){
+    showScreen("results");
+    var yes = decisions.filter(function(d){ return d.direction === "right"; });
+    var no = decisions.filter(function(d){ return d.direction === "left"; });
+
+    document.getElementById("statTotal").textContent = decisions.length;
+    document.getElementById("statYes").textContent = yes.length;
+    document.getElementById("statNo").textContent = no.length;
+
+    yesListEl.innerHTML = yes.length ? yes.map(function(d){
+      var m = fmtItemMeta(d.item);
+      return "<li>" + d.item.title + (m ? '<span class="item-meta">' + m + '</span>' : "") + "</li>";
+    }).join("") : "<li>Nothing pulled you in this round.</li>";
+
+    noListEl.innerHTML = no.length ? no.map(function(d){
+      return "<li>" + d.item.title + "</li>";
+    }).join("") : "<li>You said yes to everything.</li>";
+
+    exportText.value = buildExportText(yes, no);
+    copyStatus.textContent = "";
+  }
+
+  copyBtn.addEventListener("click", function(){
+    var text = exportText.value;
+    var done = function(){ copyStatus.textContent = "Copied ✓"; setTimeout(function(){ copyStatus.textContent = ""; }, 2500); };
+    var fail = function(){
+      exportText.focus();
+      exportText.select();
+      copyStatus.textContent = "Selected — press ⌘/Ctrl+C to copy";
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(fail);
+    } else {
+      fail();
+    }
+  });
+
+  // ---------- boot ----------
+  renderDomainGrid();
+  goToDomainScreen();
+})();
+</script>
