@@ -112,6 +112,16 @@
     font-size:13px; color:var(--ink-soft); line-height:1.5;
   }
 
+  .focus-banner{
+    border:1px solid var(--accent); border-left-width:4px; border-radius:10px;
+    background:var(--paper-raised); padding:10px 14px; margin-bottom:16px;
+  }
+  .focus-eyebrow{
+    font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--accent); font-weight:600;
+    margin-bottom:3px;
+  }
+  .focus-stat{font-size:13px; color:var(--ink-soft);}
+
   /* ---------- swipe screen ---------- */
   .progress-wrap{display:flex; align-items:center; gap:12px; margin-bottom:22px;}
   .progress-track{flex:1; height:4px; border-radius:99px; background:var(--line); overflow:hidden;}
@@ -260,6 +270,7 @@
 
   <!-- SCREEN 2: swipe deck -->
   <section id="swipeScreen" hidden>
+    <div class="focus-banner" id="focusBanner" hidden></div>
     <div class="progress-wrap">
       <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
       <div class="progress-count mono" id="progressCount">0 / 0</div>
@@ -442,6 +453,38 @@
   var btnNo = document.getElementById("btnNo");
   var btnYes = document.getElementById("btnYes");
   var btnUndo = document.getElementById("btnUndo");
+  var focusBanner = document.getElementById("focusBanner");
+  var currentFocus = null; // {key, open, proof, rate} -- computed live each load, never hardcoded
+
+  function computeFocusDomain(){
+    var inList = DOMAIN_KEYS.map(function(k){ return "'" + k + "'"; }).join(",");
+    var q = "select domain, " +
+      "count(*) filter (where status in ('pending','blocked','in_progress','waiting')) as open_items, " +
+      "count(*) filter (where status = 'done' and completed_at >= '2026-11-01' and completed_at < '2027-01-01') as proof_points " +
+      "from public.work_items where domain in (" + inList + ") group by domain;";
+    return runSql(q).then(function(rows){
+      var best = null;
+      rows.forEach(function(r){
+        var open = Number(r.open_items) || 0;
+        var proof = Number(r.proof_points) || 0;
+        if (open < 15) return; // too small a backlog to call "tangled"
+        var rate = (open + proof) > 0 ? proof / (open + proof) : 1;
+        if (!best || rate < best.rate) best = {key: r.domain, open: open, proof: proof, rate: rate};
+      });
+      currentFocus = best;
+      return best;
+    });
+  }
+
+  function renderFocusBanner(d){
+    if (!currentFocus || currentFocus.key !== d.key){ focusBanner.hidden = true; return; }
+    var pct = Math.round(currentFocus.rate * 100);
+    focusBanner.hidden = false;
+    focusBanner.innerHTML =
+      '<div class="focus-eyebrow">Auto-focused — most tangled, least proof of progress</div>' +
+      '<div class="focus-stat">' + currentFocus.proof + ' done Nov–Dec vs ' + currentFocus.open +
+      ' still open <span class="mono">(' + pct + '% close rate)</span></div>';
+  }
 
   var activeDomain = null;
   var deck = [];
@@ -454,6 +497,7 @@
     deckIndex = 0;
     decisions = [];
     showScreen("swipe");
+    renderFocusBanner(d);
     stage.innerHTML = '<div class="empty-deck">Loading ' + d.label.toLowerCase() + ' items…</div>';
     updateProgress();
     btnNo.disabled = btnYes.disabled = true;
@@ -719,7 +763,18 @@
   });
 
   // ---------- boot ----------
-  renderDomainGrid();
-  goToDomainScreen();
+  showScreen("domain");
+  domainGrid.innerHTML = '<div class="empty-deck" style="grid-column:1/-1;">Checking every domain for the most tangled, least-proven one…</div>';
+  computeFocusDomain().then(function(focus){
+    renderDomainGrid();
+    loadCounts();
+    if (focus){
+      var d = DOMAINS.filter(function(x){ return x.key === focus.key; })[0];
+      if (d) enterDomain(d);
+    }
+  }).catch(function(){
+    renderDomainGrid();
+    loadCounts();
+  });
 })();
 </script>
